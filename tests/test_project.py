@@ -16,7 +16,9 @@ def test_training_saves_a_working_model(tmp_path):
     X = pd.DataFrame(rng.uniform(1, 10, (300, 8)), columns=COLS)  # dummy data, no download
     y = X["MedInc"] * 0.4 + rng.normal(0, 0.2, 300)
     results, meta = train(X, y, tmp_path, fast=True)
-    model = joblib.load(tmp_path / "model.joblib")
+    models = joblib.load(tmp_path / "models.joblib")
+    assert set(models) == set(meta["bands"]) == set(results["Model"])
+    model = models[meta["best"]]
     assert meta["low"] < meta["high"]
     assert results.iloc[0]["Model"] == meta["best"]
     assert np.isfinite(model.predict(X.head(3))).all()

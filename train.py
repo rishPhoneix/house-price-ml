@@ -48,14 +48,18 @@ def train(X, y, out_dir="models", fast=False):
     best = results.iloc[0]["Model"]
 
     # Range for the app: spread of out-of-fold errors on the training data
-    errors = y_train - cross_val_predict(fitted[best], X_train, y_train, cv=cv)
-    low, high = np.quantile(errors, [0.1, 0.9])
-    meta = {"best": best, "low": float(low), "high": float(high), "features": list(X.columns),
+    bands = {}
+    for name, model in fitted.items():
+        print("Measuring errors for", name, flush=True)
+        errors = y_train - cross_val_predict(model, X_train, y_train, cv=cv, n_jobs=-1)
+        bands[name] = [float(q) for q in np.quantile(errors, [0.1, 0.9])]
+    low, high = bands[best]
+    meta = {"best": best, "low": low, "high": high, "bands": bands, "features": list(X.columns),
             "ranges": {c: [float(X[c].quantile(q)) for q in (0.01, 0.5, 0.99)] for c in X.columns}}
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    joblib.dump(fitted[best], out / "model.joblib", compress=3)
+    joblib.dump(fitted, out / "models.joblib", compress=3)  # every model, for the app
     results.to_csv(out / "results.csv", index=False)
     (out / "meta.json").write_text(json.dumps(meta, indent=2))
     return results, meta
@@ -66,3 +70,4 @@ if __name__ == "__main__":
     results, meta = train(data.data, data.target)
     print(results.round(4).to_string(index=False))
     print("Best model:", meta["best"])
+    
